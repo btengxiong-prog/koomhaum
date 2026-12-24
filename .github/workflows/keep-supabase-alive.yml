@@ -2,17 +2,25 @@ name: Keep Supabase Alive
 
 on:
   schedule:
-    - cron: "0 2 */2 * *" # ແລ່ນທຸກໆ 2 ມື້ ເວລາ 02:00 UTC (09:00 ໂມງລາວ)
+    - cron: "0 2 */2 * *"
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase REST API
+      - name: Ping Welfare Supabase Project
+        env:
+          SUPABASE_URL: ${{ secrets.WELFARE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.WELFARE_SUPABASE_KEY }}
         run: |
-          curl -fsSL \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
-            "${{ secrets.SUPABASE_URL }}/rest/v1/welfare_data?select=id&id=eq.1" > /dev/null
-          echo "Supabase ping OK"
+          set -euo pipefail
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_KEY"
+          code=$(curl -s -o /tmp/resp.txt -w "%{http_code}" \
+            -H "apikey: ${SUPABASE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_KEY}" \
+            "${SUPABASE_URL}/rest/v1/welfare_data?select=id&id=eq.1")
+          echo "HTTP status: $code"
+          cat /tmp/resp.txt
+          test "$code" -ge 200 -a "$code" -lt 300
