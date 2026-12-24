@@ -1080,6 +1080,13 @@
             }
             try {
                 const { data, error } = await supabaseClient.from('welfare_data').select('data').eq('id', 1).single();
+                if (error) {
+                    console.error("❌ ໂຫຼດຂໍ້ມູນ Cloud ບໍ່ສຳເລັດ:", error.message, error.code, error);
+                    isInitialized = true;
+                    renderAll();
+                    startKeepAlive();
+                    return;
+                }
 
                 // 1. ກວດສອບຖ້າຂໍ້ມູນໃນ Cloud ມີ members ຄົບຖ້ວນ ຈຶ່ງໂຫຼດລົງມາໃຊ້
                 if (data && data.data && data.data.members && data.data.members.length > 0) {
@@ -1142,19 +1149,30 @@
             });
         }
 
+        let isSavingCloud = false;
         const save = async () => {
-            localStorage.setItem(KEY, JSON.stringify(db)); 
-            renderAll(); 
-            if (isInitialized && supabaseClient) {
-                const { error } = await supabaseClient.from('welfare_data').upsert({ id: 1, data: db });
-                if (error) {
-                    console.error("❌ ບັນທຶກລົງ Cloud ບໍ່ສຳເລັດ:", error);
-                    // ແຈ້ງເຕືອນຖ້າຊິງຄ໌ບໍ່ຂຶ້ນ
-                    if (typeof Swal !== 'undefined') {
-                        Swal.fire('ຂໍ້ຜິດພາດ!', 'ບໍ່ສາມາດຊິງຄ໌ຂໍ້ມູນຂຶ້ນ Cloud ໄດ້, ລະບົບຈະບັນທຶກໄວ້ໃນເຄື່ອງກ່ອນ.', 'error');
+            localStorage.setItem(KEY, JSON.stringify(db));
+            renderAll();
+            if (isInitialized && supabaseClient && !isSavingCloud) {
+                isSavingCloud = true;
+                try {
+                    const { error } = await supabaseClient
+                        .from('welfare_data')
+                        .upsert({ id: 1, data: db }, { onConflict: 'id' });
+                    if (error) {
+                        console.error("❌ ບັນທຶກລົງ Cloud ບໍ່ສຳເລັດ:", error.message, error.code, error);
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire(
+                                'ຂໍ້ຜິດພາດ!',
+                                `ບໍ່ສາມາດຊິງຄ໌ຂໍ້ມູນຂຶ້ນ Cloud ໄດ້ (${error.code || '401'}). ລະບົບບັນທຶກໄວ້ໃນເຄື່ອງກ່ອນ.`,
+                                'error'
+                            );
+                        }
+                    } else {
+                        console.log("✅ ຊິງຄ໌ຂໍ້ມູນລົງ Cloud ສຳເລັດ");
                     }
-                } else {
-                    console.log("✅ ຊິງຄ໌ຂໍ້ມູນລົງ Cloud ສຳເລັດ");
+                } finally {
+                    isSavingCloud = false;
                 }
             }
         };
