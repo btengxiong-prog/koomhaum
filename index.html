@@ -1118,6 +1118,28 @@
                 isInitialized = true; // ຍັງຄົງເປີດໃຫ້ລະບົບພະຍາຍາມບັນທຶກໃນຄັ້ງຕໍ່ໄປ
             }
             renderAll();
+            startKeepAlive();
+        }
+
+        let keepAliveTimer = null;
+        function startKeepAlive() {
+            if (!supabaseClient || keepAliveTimer) return;
+            // Ping ເບົາໆທຸກ 6 ຊົ່ວໂມງ ຂະນະທີ່ໜ້າເວັບເປີດຢູ່ (ຊ່ວຍກວດສອບ/ຟື້ນຟູການເຊື່ອມຕໍ່)
+            keepAliveTimer = setInterval(async () => {
+                try {
+                    await supabaseClient.from('welfare_data').select('id').eq('id', 1).limit(1);
+                } catch (err) {
+                    console.warn("Keep-alive ping failed:", err);
+                }
+            }, 6 * 60 * 60 * 1000);
+
+            document.addEventListener('visibilitychange', async () => {
+                if (document.visibilityState === 'visible' && supabaseClient) {
+                    try {
+                        await supabaseClient.from('welfare_data').select('id').eq('id', 1).limit(1);
+                    } catch (_) {}
+                }
+            });
         }
 
         const save = async () => {
